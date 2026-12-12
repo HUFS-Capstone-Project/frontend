@@ -1,6 +1,7 @@
 import { type ReactNode, type TouchEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { useOverlayFlowController } from "@/features/room/hooks/use-overlay-flow-controller";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { cn } from "@/lib/utils";
 
 const BOTTOM_SHEET_TRANSITION_MS = 240;
@@ -11,6 +12,8 @@ const BOTTOM_SHEET_PANEL_MAX_HEIGHT_CLASS =
   "max-h-[calc(var(--app-viewport-height)-var(--keyboard-inset-bottom)-0.5rem)]";
 
 export type BottomSheetProps = {
+  label: string;
+  modal?: boolean;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -30,6 +33,8 @@ export type BottomSheetProps = {
 };
 
 export function BottomSheet({
+  label,
+  modal = true,
   open,
   onClose,
   children,
@@ -150,6 +155,7 @@ export function BottomSheet({
     onHandleClick();
   }, [onHandleClick]);
 
+  const ref = useDialogFocus(open && isRendered && modal);
   if (!isRendered) {
     return null;
   }
@@ -158,13 +164,20 @@ export function BottomSheet({
 
   return (
     <div
-      className={cn("pb-safe-overlay fixed inset-0 z-70 flex items-end justify-center", className)}
+      ref={ref}
+      aria-label={label}
+      tabIndex={-1}
+      className={cn(
+        "pb-safe-overlay fixed inset-0 z-70 flex items-end justify-center outline-none",
+        className,
+      )}
       role="dialog"
-      aria-modal="true"
+      aria-modal={modal}
     >
       <button
         type="button"
         aria-label="닫기"
+        tabIndex={modal ? 0 : -1}
         className={cn(
           "bg-overlay-scrim absolute inset-0 transition-opacity duration-240 ease-out",
           isVisible ? "opacity-100" : "opacity-0",

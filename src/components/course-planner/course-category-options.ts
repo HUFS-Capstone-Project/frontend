@@ -36,3 +36,9 @@ export function toCoursePlannerCategories(categories: Category[]): CoursePlanner
       };
     });
 }
+
+export function toggleCourseTag(tags: string[], tag: string, hasAll: boolean) {
+  if (hasAll && tag === "ALL") return tags.includes(tag) ? [] : ["ALL"];
+  const selected = hasAll ? tags.filter((item) => item !== "ALL") : tags;
+  return selected.includes(tag) ? selected.filter((item) => item !== tag) : [...selected, tag];
+}

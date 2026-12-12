@@ -105,8 +105,8 @@ export default function PlaceListPage() {
   );
   const isRegionSearching = regionSearchKeyword.trim().length > 0;
   const allSigungusQueries = useSigungusQueries({
-    sidoCodes: searchableSidoOptions.map((sido) => sido.code),
-    enabled: isRegionPanelOpen && isRegionSearching,
+    sidoCodes:
+      isRegionPanelOpen && isRegionSearching ? searchableSidoOptions.map((sido) => sido.code) : [],
   });
   const updateRoomPlaceMemoMutation = useUpdateRoomPlaceMemo({
     roomId: effectiveRoomId,
@@ -206,10 +206,8 @@ export default function PlaceListPage() {
     allSigungusQueries.length > 0 &&
     allSigungusQueries.every((query) => query.isError);
 
-  const categoryFilteredPlaces = filteredPlaces;
-
   const listPlacesBase = useMemo((): SavedPlace[] => {
-    return categoryFilteredPlaces.map((place) => ({
+    return filteredPlaces.map((place) => ({
       id: place.id,
       name: place.name,
       address: place.address,
@@ -226,7 +224,7 @@ export default function PlaceListPage() {
       memos: place.memos,
       businessHours: place.businessHours,
     }));
-  }, [categoryFilteredPlaces]);
+  }, [filteredPlaces]);
 
   const savedPlacesForCourses = useMemo(
     () =>
@@ -421,7 +419,7 @@ export default function PlaceListPage() {
       if (handlePlaceDeleteError(error)) {
         return false;
       }
-      console.error("Failed to delete room place", error);
+      console.error("Failed to delete room place");
       return false;
     }
 
@@ -552,6 +550,7 @@ export default function PlaceListPage() {
       </ListTopBar>
 
       <CoursePlannerBottomSheet
+        label="지역 선택"
         open={isRegionPanelOpen && !detailOpen}
         onClose={() => setIsRegionPanelOpen(false)}
       >

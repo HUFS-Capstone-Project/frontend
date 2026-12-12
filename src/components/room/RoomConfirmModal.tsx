@@ -55,6 +55,7 @@ export function RoomConfirmModal({
 
   return createPortal(
     <RoomModalShell
+      label={message}
       visible={isVisible}
       onOverlayClick={() => {
         if (!isSingleAction) {

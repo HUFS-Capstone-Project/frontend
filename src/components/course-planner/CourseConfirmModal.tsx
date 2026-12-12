@@ -38,7 +38,12 @@ export function CourseConfirmModal({
   }
 
   return createPortal(
-    <RoomModalShell visible={isVisible} onOverlayClick={requestClose} className="z-90">
+    <RoomModalShell
+      label={title}
+      visible={isVisible}
+      onOverlayClick={requestClose}
+      className="z-90"
+    >
       <div className="px-6 pt-8 pb-5">
         <h2 className="text-foreground text-center text-base leading-snug font-bold">{title}</h2>
         <p className="text-foreground mt-3 text-center text-sm leading-relaxed">{description}</p>

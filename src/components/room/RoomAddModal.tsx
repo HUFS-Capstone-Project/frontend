@@ -201,7 +201,7 @@ export function RoomAddModal({ isOpen, onClose, showToast }: RoomAddModalProps) 
 
   return (
     <>
-      <BottomSheet open={isOpen} onClose={onClose}>
+      <BottomSheet label="방 추가하기" open={isOpen} onClose={onClose}>
         <RoomAddDrawer onSelectCreate={openCreateFlow} onSelectJoin={openJoinFlow} />
       </BottomSheet>
 

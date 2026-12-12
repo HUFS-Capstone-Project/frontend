@@ -44,7 +44,7 @@ const RoomActionModalPanel = memo(function RoomActionModalPanel({
   const actions = getRoomActions(displayRoom);
 
   return (
-    <RoomModalShell visible={visible} onOverlayClick={onClose}>
+    <RoomModalShell label={displayRoom.displayName} visible={visible} onOverlayClick={onClose}>
       <div className="px-6 pt-8 pb-3">
         <h2 className="text-foreground truncate text-base leading-snug font-bold">
           {displayRoom.displayName}

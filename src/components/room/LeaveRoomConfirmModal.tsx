@@ -38,7 +38,7 @@ const LeaveRoomConfirmModalInner = memo(function LeaveRoomConfirmModalInner({
   }, [displayRoom, isSubmitting, onConfirmLeave]);
 
   return (
-    <RoomModalShell visible={visible} onOverlayClick={onClose} className="z-60">
+    <RoomModalShell label="방 나가기" visible={visible} onOverlayClick={onClose} className="z-60">
       <div className="px-6 pt-8 pb-5 text-center">
         <h2 className="text-foreground text-base leading-snug font-bold">방 나가기</h2>
         <p className="text-foreground mt-3 text-sm leading-relaxed whitespace-pre-line">

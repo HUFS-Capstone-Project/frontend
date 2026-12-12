@@ -169,7 +169,12 @@ const EditRoomNameModalInner = memo(function EditRoomNameModalInner({
   );
 
   return (
-    <RoomModalShell visible={visible} onOverlayClick={onClose} className="z-60">
+    <RoomModalShell
+      label="방 이름 변경"
+      visible={visible}
+      onOverlayClick={onClose}
+      className="z-60"
+    >
       <div className="px-6 pt-8 pb-5">
         <h2 className="text-foreground text-center text-base leading-snug font-bold">
           방 이름 변경

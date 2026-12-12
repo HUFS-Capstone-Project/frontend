@@ -188,6 +188,8 @@ export function PlaceSearchMapSheet({
       </Suspense>
 
       <BottomSheet
+        label={title}
+        modal={false}
         open
         enableHistory={false}
         intrinsicPanelHeight={mode === "intro" || isCollapsedSearchMode}

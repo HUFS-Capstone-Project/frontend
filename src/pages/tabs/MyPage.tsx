@@ -147,8 +147,8 @@ export default function MyPage() {
     if (target) {
       try {
         await updateMemoMutation.mutateAsync({ ...target, memo: nextMemo });
-      } catch (error) {
-        console.error("Failed to update saved place memo", error);
+      } catch {
+        console.error("Failed to update saved place memo");
         return;
       }
     }
@@ -170,7 +170,7 @@ export default function MyPage() {
         if (handlePlaceDeleteError(error)) {
           return false;
         }
-        console.error("Failed to delete saved place", error);
+        console.error("Failed to delete saved place");
         return false;
       }
     }

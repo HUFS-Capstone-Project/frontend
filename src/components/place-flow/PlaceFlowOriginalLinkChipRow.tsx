@@ -2,6 +2,7 @@ import { Globe } from "lucide-react";
 import { SiNaver, SiYoutube } from "react-icons/si";
 
 import { cn } from "@/lib/utils";
+import { validateOriginalUrl } from "@/shared/lib/http-url";
 import { type LinkSourceType, resolveLinkSourceType } from "@/shared/lib/link-source-type";
 
 export type PlaceFlowOriginalLinkChipRowProps = {
@@ -54,6 +55,7 @@ export function PlaceFlowOriginalLinkChipRow({
   const resolvedLinkSourceType = resolveLinkSourceType(linkSourceType, linkUrl);
 
   const handleOpenLink = () => {
+    if (validateOriginalUrl(linkUrl)) return;
     window.open(linkUrl, "_blank", "noopener,noreferrer");
   };
 

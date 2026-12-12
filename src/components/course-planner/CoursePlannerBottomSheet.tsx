@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 
 type CoursePlannerBottomSheetProps = {
+  label: string;
+  modal?: boolean;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -15,6 +17,8 @@ type CoursePlannerBottomSheetProps = {
 };
 
 export function CoursePlannerBottomSheet({
+  label,
+  modal,
   open,
   onClose,
   children,
@@ -27,6 +31,8 @@ export function CoursePlannerBottomSheet({
 }: CoursePlannerBottomSheetProps) {
   return (
     <BottomSheet
+      label={label}
+      modal={modal}
       open={open}
       onClose={onClose}
       className={className}

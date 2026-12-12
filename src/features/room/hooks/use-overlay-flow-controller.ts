@@ -97,8 +97,10 @@ export function useOverlayFlowController({
       return;
     }
 
-    window.history.pushState({ [historyStateKey]: true }, "");
-    historyPushedRef.current = true;
+    if (!historyPushedRef.current) {
+      window.history.pushState({ [historyStateKey]: true }, "");
+      historyPushedRef.current = true;
+    }
 
     const handlePopState = () => {
       if (!historyPushedRef.current) {

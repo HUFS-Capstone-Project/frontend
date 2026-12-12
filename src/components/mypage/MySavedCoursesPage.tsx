@@ -488,6 +488,8 @@ export function MySavedCoursesPage({
       ) : null}
 
       <CoursePlannerBottomSheet
+        label="저장한 코스 상세"
+        modal={false}
         open={Boolean(selectedCourse)}
         onClose={() => {
           setCourseEditDraft(null);

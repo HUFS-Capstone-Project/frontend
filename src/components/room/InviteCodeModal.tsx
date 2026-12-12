@@ -94,7 +94,12 @@ const InviteCodeModalInner = memo(function InviteCodeModalInner({
   }, [displayRoom.displayName, inviteCode, showToast]);
 
   return (
-    <RoomModalShell visible={visible} onOverlayClick={onClose} className="z-60">
+    <RoomModalShell
+      label={displayRoom.displayName + " 초대코드"}
+      visible={visible}
+      onOverlayClick={onClose}
+      className="z-60"
+    >
       <div className="px-6 pt-8 pb-5">
         <h2 className="text-foreground truncate text-center text-base leading-snug font-bold">
           {displayRoom.displayName}

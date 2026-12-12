@@ -304,6 +304,7 @@ export function PlaceDetailSheet({
   return (
     <>
       <BottomSheet
+        label={place.name}
         open={isOpen}
         onClose={closeDetail}
         hideHandle

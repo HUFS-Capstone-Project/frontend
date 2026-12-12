@@ -7,7 +7,10 @@ import { BottomNavigationBar } from "@/components/common/BottomNavigationBar";
 import { BottomNavToast } from "@/components/common/BottomNavToast";
 import { ListTopBar } from "@/components/common/ListTopBar";
 import { MapBackdropLayer } from "@/components/common/MapBackdropLayer";
-import { toCoursePlannerCategories } from "@/components/course-planner/course-category-options";
+import {
+  toCoursePlannerCategories,
+  toggleCourseTag,
+} from "@/components/course-planner/course-category-options";
 import { isEndAfterStart, isHmString } from "@/components/course-planner/course-date-time";
 import {
   COURSE_ROUTE_COLLAPSED_SHEET_CONTENT_CLASS,
@@ -381,23 +384,8 @@ export default function CoursePlannerPage() {
               const selectedCategory = categoryOptions.find(
                 (category) => category.id === order.category,
               );
-              const allTagCode = selectedCategory?.tags.find((item) => item.code === "ALL")?.code;
-              const hasTag = order.tags.includes(tag);
-              const tagsWithoutAll = allTagCode
-                ? order.tags.filter((item) => item !== allTagCode)
-                : order.tags;
-
-              return {
-                ...order,
-                tags:
-                  allTagCode && tag === allTagCode
-                    ? hasTag
-                      ? []
-                      : [allTagCode]
-                    : hasTag
-                      ? tagsWithoutAll.filter((item) => item !== tag)
-                      : [...tagsWithoutAll, tag],
-              };
+              const hasAll = selectedCategory?.tags.some((item) => item.code === "ALL") ?? false;
+              return { ...order, tags: toggleCourseTag(order.tags, tag, hasAll) };
             })
           : categoryOptions[0]?.id
             ? [{ ...createOrder(categoryOptions[0].id), tags: [tag] }]
@@ -721,7 +709,11 @@ export default function CoursePlannerPage() {
         </div>
       ) : null}
 
-      <CoursePlannerBottomSheet open={mode === "region"} onClose={handleCloseRegionPanel}>
+      <CoursePlannerBottomSheet
+        label="지역 선택"
+        open={mode === "region"}
+        onClose={handleCloseRegionPanel}
+      >
         <RegionSelectionPanel
           selectedCity={draftCity}
           selectedDistrict={draftDistrict}
@@ -748,7 +740,11 @@ export default function CoursePlannerPage() {
         />
       </CoursePlannerBottomSheet>
 
-      <CoursePlannerBottomSheet open={mode === "datetime"} onClose={handleCloseDateTimeScreen}>
+      <CoursePlannerBottomSheet
+        label="날짜 및 시간 선택"
+        open={mode === "datetime"}
+        onClose={handleCloseDateTimeScreen}
+      >
         <DateTimeSelectionScreen
           selectedDate={draftDate}
           selectedStartTime={draftStartTime}
@@ -762,6 +758,8 @@ export default function CoursePlannerPage() {
       </CoursePlannerBottomSheet>
 
       <CoursePlannerBottomSheet
+        label="데이트 코스 상세"
+        modal={false}
         open={mode === "detail"}
         onClose={handleBackToCourseResultsRoute}
         className="pointer-events-none"

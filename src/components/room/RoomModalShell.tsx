@@ -4,9 +4,11 @@ import {
   ROOM_MODAL_OVERLAY_TRANSITION_STYLE,
   ROOM_MODAL_PANEL_TRANSITION_STYLE,
 } from "@/features/room/constants";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { cn } from "@/lib/utils";
 
 export type RoomModalShellProps = {
+  label: string;
   visible: boolean;
   onOverlayClick: () => void;
   children: ReactNode;
@@ -18,14 +20,22 @@ export type RoomModalShellProps = {
  * RoomActionModal 등과 동일한 오버레이 + 흰 패널 래퍼 (transition 포함).
  */
 export function RoomModalShell({
+  label,
   visible,
   onOverlayClick,
   children,
   className,
 }: RoomModalShellProps) {
+  const ref = useDialogFocus(visible);
   return (
     <div
-      className={cn("fixed inset-0 z-50 flex items-center justify-center p-6", className)}
+      ref={ref}
+      tabIndex={-1}
+      aria-label={label}
+      className={cn(
+        "fixed inset-0 z-50 flex items-center justify-center p-6 outline-none",
+        className,
+      )}
       aria-modal="true"
       role="dialog"
     >
