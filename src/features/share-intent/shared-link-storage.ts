@@ -1,3 +1,5 @@
+import { validateOriginalUrl } from "@/shared/lib/http-url";
+
 const SHARED_LINK_URL_KEY = "udidura-shared-link-url";
 
 export function setPendingSharedLinkUrl(url: string): void {
@@ -22,5 +24,6 @@ export function extractFirstHttpUrl(text: string): string | null {
   const match = text.match(/https?:\/\/[^\s<>"']+/i);
   if (!match) return null;
 
-  return match[0].replace(/[),.;\]]+$/g, "");
+  const url = match[0].replace(/[),.;\]]+$/g, "");
+  return validateOriginalUrl(url) === null ? url : null;
 }

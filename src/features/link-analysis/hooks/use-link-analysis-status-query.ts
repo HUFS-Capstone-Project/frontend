@@ -32,17 +32,21 @@ export function useLinkAnalysisStatusQuery({
 
   return useQuery({
     queryKey: linkAnalysisQueryKeys.analysis(resolvedRoomId, resolvedAnalysisRequestId),
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       if (!roomId || analysisRequestId == null) {
         throw new Error("roomId and analysisRequestId are required");
       }
 
-      return linkAnalysisService.getLinkAnalysis(roomId, analysisRequestId);
+      return linkAnalysisService.getLinkAnalysis(roomId, analysisRequestId, signal);
     },
     enabled: enabled && Boolean(roomId) && analysisRequestId != null,
     refetchInterval: (query) =>
-      shouldPollLinkAnalysis(query.state.data?.status) ? pollingIntervalMs : false,
-    refetchIntervalInBackground: true,
+      !query.state.error && shouldPollLinkAnalysis(query.state.data?.status)
+        ? pollingIntervalMs
+        : false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: (query) =>
+      shouldPollLinkAnalysis(query.state.data?.status) ? "always" : false,
     ...(queryOptions ?? {}),
   });
 }

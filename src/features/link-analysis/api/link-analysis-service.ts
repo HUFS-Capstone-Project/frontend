@@ -43,9 +43,14 @@ export const linkAnalysisService = {
     });
   },
 
-  getLinkAnalysis: async (roomId: string, analysisRequestId: number): Promise<LinkAnalysis> => {
+  getLinkAnalysis: async (
+    roomId: string,
+    analysisRequestId: number,
+    signal?: AbortSignal,
+  ): Promise<LinkAnalysis> => {
     const res = await api.get<LinkAnalysisCommonResponse<LinkAnalysisDto>>(
       API_PATHS.rooms.linkAnalysisRequest(roomId, analysisRequestId),
+      { signal },
     );
     return toLinkAnalysis(res.data.data, analysisRequestId);
   },

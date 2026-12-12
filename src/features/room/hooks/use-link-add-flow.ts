@@ -15,6 +15,7 @@ import {
   useSaveCandidatePlacesMutation,
 } from "@/features/link-analysis";
 import { resolveFormApiError, resolveGeneralApiErrorMessage } from "@/shared/api/error";
+import { validateOriginalUrl } from "@/shared/lib/http-url";
 import type { RoomListRow } from "@/shared/types/room";
 import type { LinkAddDraft } from "@/store/link-add-draft-store";
 import { useLinkAddDraftStore } from "@/store/link-add-draft-store";
@@ -28,7 +29,6 @@ import {
 import { incrementRoomPlaceCountInCache } from "../utils/room-query-cache";
 
 const DEFAULT_STEP: Step = "input";
-const LINK_ANALYSIS_POLLING_INTERVAL_MS = 2_000;
 const EMPTY_CANDIDATE_PLACES: CandidatePlace[] = [];
 
 export type LinkAddCandidatesBootstrap = {
@@ -97,6 +97,7 @@ export function useLinkAddFlow({
   const [selectedKakaoPlaceIds, setSelectedKakaoPlaceIds] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const savingRef = useRef(false);
   const submitSequenceRef = useRef(0);
   const shouldAutoSubmitInitialUrlRef = useRef(false);
 
@@ -110,7 +111,6 @@ export function useLinkAddFlow({
     roomId: room?.id ?? null,
     analysisRequestId,
     enabled: (step === "processing" || step === "analysisResult") && analysisRequestId != null,
-    pollingIntervalMs: LINK_ANALYSIS_POLLING_INTERVAL_MS,
   });
 
   const handleChangeOriginalUrl = useCallback((value: string) => {
@@ -119,6 +119,7 @@ export function useLinkAddFlow({
   }, []);
 
   const resetFlow = useCallback(() => {
+    submitSequenceRef.current += 1;
     setStep(DEFAULT_STEP);
     setOriginalUrlState("");
     setOriginalUrlError(null);
@@ -130,8 +131,6 @@ export function useLinkAddFlow({
     setSelectedKakaoPlaceIds([]);
     setSaveError(null);
   }, []);
-
-  const resetKey = activeRoomId ?? room?.id ?? null;
 
   useLayoutEffect(() => {
     const roomId = activeRoomId ?? room?.id ?? null;
@@ -211,7 +210,6 @@ export function useLinkAddFlow({
     candidatesBootstrap,
     draftSessionId,
     initialOriginalUrl,
-    resetKey,
     resetFlow,
     room?.id,
   ]);
@@ -463,6 +461,7 @@ export function useLinkAddFlow({
       !room ||
       analysisRequestId == null ||
       !renderAnalysisResult ||
+      savingRef.current ||
       saveCandidatePlacesMutation.isPending
     ) {
       return;
@@ -482,8 +481,11 @@ export function useLinkAddFlow({
 
     setSaveError(null);
 
+    const sequence = submitSequenceRef.current;
+    savingRef.current = true;
     try {
       const saved = await saveCandidatePlacesMutation.mutateAsync({ kakaoPlaceIds });
+      if (sequence !== submitSequenceRef.current) return;
       const createdCount = saved.places.filter((place) => place.created).length;
 
       if (createdCount > 0) {
@@ -492,13 +494,16 @@ export function useLinkAddFlow({
 
       useLinkAddDraftStore.getState().clearForRoom(room.id);
       setSelectedKakaoPlaceIds([]);
-      await linkAnalysisStatusQuery.refetch();
+      // 저장 mutation에서 분석 상태와 방 장소 쿼리 갱신까지 기다린다.
       onSaveSuccess?.();
     } catch (error) {
-      setSaveError(resolveSaveCandidatePlacesErrorMessage(error));
+      if (sequence === submitSequenceRef.current) {
+        setSaveError(resolveSaveCandidatePlacesErrorMessage(error));
+      }
+    } finally {
+      savingRef.current = false;
     }
   }, [
-    linkAnalysisStatusQuery,
     analysisRequestId,
     queryClient,
     renderAnalysisResult,
@@ -553,27 +558,6 @@ export function useLinkAddFlow({
     saveSelectedCandidatePlaces,
     persistDraftForEdit,
   };
-}
-
-function validateOriginalUrl(value: string): string | null {
-  const trimmed = value.trim();
-
-  if (trimmed.length === 0) {
-    return "링크를 입력해 주세요";
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return "올바른 링크 형식이 아니에요";
-  }
-
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return "http/https 링크만 등록할 수 있어요";
-  }
-
-  return null;
 }
 
 function shouldRenderRequestResultImmediately(status: LinkAnalysisStatus): boolean {
