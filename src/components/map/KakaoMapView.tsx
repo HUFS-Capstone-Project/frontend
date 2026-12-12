@@ -97,6 +97,8 @@ const FIT_COORDINATE_BOUNDS_PADDING: FitBoundsPadding = {
 const CLUSTER_MIN_SIZE = 3;
 const CLUSTER_DETAIL_LEVEL = 3;
 const CLUSTER_BASE_RADIUS_METERS = 140;
+const EMPTY_COORDINATES: MapCoordinate[] = [];
+const EMPTY_PLACES: SavedPlace[] = [];
 const EMPTY_MARKER_LABELS: Record<string, string> = {};
 const PLACE_MARKER_CATEGORY_CODES = ["FOOD", "CAFE", "ACTIVITY"] as const;
 
@@ -110,10 +112,10 @@ export function KakaoMapView({
   appKey,
   places,
   center,
-  fitBoundsPlaces = [],
-  fitBoundsCoordinates = [],
+  fitBoundsPlaces = EMPTY_PLACES,
+  fitBoundsCoordinates = EMPTY_COORDINATES,
   fitBoundsPadding,
-  routeCoordinates = [],
+  routeCoordinates = EMPTY_COORDINATES,
   markerLabelByPlaceId = EMPTY_MARKER_LABELS,
   geocodeKeyword = "",
   viewportKey = "initial",
@@ -132,13 +134,11 @@ export function KakaoMapView({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<KakaoMapInstance | null>(null);
   const mapsRef = useRef<KakaoMaps | null>(null);
-  const placeOverlayInstancesRef = useRef<KakaoCustomOverlay[]>([]);
   const placeMarkerRecordsRef = useRef<Map<string, PlaceMarkerRecord>>(new Map());
-  const clusterOverlayInstancesRef = useRef<KakaoCustomOverlay[]>([]);
   const clusterMarkerRecordsRef = useRef<Map<string, ClusterMarkerRecord>>(new Map());
   const routePolylineRefs = useRef<KakaoPolyline[]>([]);
   const lastViewportRequestSignatureRef = useRef<string | null>(null);
-  const onPlaceMarkerClickRef = useRef(onPlaceMarkerClick);
+  const latestMarkerData = useRef({ places, onPlaceMarkerClick });
   const onViewportIdleRef = useRef(onViewportIdle);
   const [loadState, setLoadState] = useState<MapLoadState>("loading");
   const [currentMapLevel, setCurrentMapLevel] = useState(level);
@@ -193,19 +193,17 @@ export function KakaoMapView({
   );
 
   useEffect(() => {
-    onPlaceMarkerClickRef.current = onPlaceMarkerClick;
-  }, [onPlaceMarkerClick]);
+    latestMarkerData.current = { places, onPlaceMarkerClick };
+  }, [places, onPlaceMarkerClick]);
 
   useEffect(() => {
     onViewportIdleRef.current = onViewportIdle;
   }, [onViewportIdle]);
 
   const clearMarkers = () => {
-    placeOverlayInstancesRef.current.forEach((overlay) => overlay.setMap(null));
-    placeOverlayInstancesRef.current = [];
+    placeMarkerRecordsRef.current.forEach(({ overlay }) => overlay.setMap(null));
     placeMarkerRecordsRef.current.clear();
-    clusterOverlayInstancesRef.current.forEach((overlay) => overlay.setMap(null));
-    clusterOverlayInstancesRef.current = [];
+    clusterMarkerRecordsRef.current.forEach(({ overlay }) => overlay.setMap(null));
     clusterMarkerRecordsRef.current.clear();
   };
 
@@ -248,14 +246,9 @@ export function KakaoMapView({
 
         setLoadState("ready");
       })
-      .catch((error) => {
+      .catch(() => {
         if (disposed) return;
-        console.error("[udidura] Kakao map failed to load", {
-          error,
-          origin: window.location.origin,
-          href: window.location.href,
-          hasMapKey,
-        });
+        console.error("[udidura] Kakao map failed to load");
         setLoadState("error");
       });
 
@@ -629,9 +622,7 @@ export function KakaoMapView({
       clusterRecords: clusterMarkerRecordsRef.current,
       activeSelectedPlaceId: selectedPlaceIdRef.current,
       activeMarkerLabels: markerLabelByPlaceIdRef.current,
-      onPlaceMarkerClick: onPlaceMarkerClickRef.current,
-      placeOverlayInstancesRef,
-      clusterOverlayInstancesRef,
+      latestMarkerData,
     });
   }, [loadState, markerLabelKey, markerLayoutKey]);
 
@@ -899,20 +890,24 @@ function createClusterMarkerRecord(
   };
 }
 
+type MarkerDataRef = { current: Pick<KakaoMapViewProps, "places" | "onPlaceMarkerClick"> };
+
 function createPlaceMarkerRecord(
   maps: KakaoMaps,
   mapInstance: KakaoMapInstance,
   place: SavedPlace,
   routeMarkerLabel: string | undefined,
   activeSelectedPlaceId: string | null,
-  onPlaceMarkerClick: KakaoMapViewProps["onPlaceMarkerClick"],
+  latestMarkerData: MarkerDataRef,
 ): PlaceMarkerRecord {
   const position = new maps.LatLng(place.latitude, place.longitude);
   const button = createPlaceMarkerOverlayElement(place, routeMarkerLabel, (element) => {
     setPlaceMarkerSelected(element, true);
-    mapInstance.panTo(position);
+    const { places, onPlaceMarkerClick } = latestMarkerData.current;
+    const current = places.find((item) => item.id === place.id) ?? place;
+    mapInstance.panTo(new maps.LatLng(current.latitude, current.longitude));
     if (onPlaceMarkerClick) {
-      onPlaceMarkerClick(place);
+      onPlaceMarkerClick(current);
       return;
     }
     window.dispatchEvent(
@@ -951,9 +946,7 @@ function syncMarkerLayoutItems({
   clusterRecords,
   activeSelectedPlaceId,
   activeMarkerLabels,
-  onPlaceMarkerClick,
-  placeOverlayInstancesRef,
-  clusterOverlayInstancesRef,
+  latestMarkerData,
 }: {
   maps: KakaoMaps;
   mapInstance: KakaoMapInstance;
@@ -962,9 +955,7 @@ function syncMarkerLayoutItems({
   clusterRecords: Map<string, ClusterMarkerRecord>;
   activeSelectedPlaceId: string | null;
   activeMarkerLabels: Record<string, string>;
-  onPlaceMarkerClick: KakaoMapViewProps["onPlaceMarkerClick"];
-  placeOverlayInstancesRef: { current: KakaoCustomOverlay[] };
-  clusterOverlayInstancesRef: { current: KakaoCustomOverlay[] };
+  latestMarkerData: MarkerDataRef;
 }): void {
   const nextPlaceIds = new Set<string>();
   const nextClusterKeys = new Set<string>();
@@ -990,9 +981,6 @@ function syncMarkerLayoutItems({
     }
   }
 
-  const nextPlaceOverlays: KakaoCustomOverlay[] = [];
-  const nextClusterOverlays: KakaoCustomOverlay[] = [];
-
   for (const item of items) {
     if (item.type === "cluster") {
       const clusterKey = getMarkerLayoutItemKey(item);
@@ -1010,7 +998,6 @@ function syncMarkerLayoutItems({
         clusterRecords.set(clusterKey, record);
       }
 
-      nextClusterOverlays.push(record.overlay);
       continue;
     }
 
@@ -1029,7 +1016,7 @@ function syncMarkerLayoutItems({
         place,
         routeMarkerLabel,
         activeSelectedPlaceId,
-        onPlaceMarkerClick,
+        latestMarkerData,
       );
       placeRecords.set(place.id, record);
     } else if (record.latitude !== place.latitude || record.longitude !== place.longitude) {
@@ -1037,25 +1024,14 @@ function syncMarkerLayoutItems({
       record.latitude = place.latitude;
       record.longitude = place.longitude;
     }
-
-    nextPlaceOverlays.push(record.overlay);
   }
-
-  placeOverlayInstancesRef.current = nextPlaceOverlays;
-  clusterOverlayInstancesRef.current = nextClusterOverlays;
 }
 
 function serializeMarkerLayout(items: PlaceMarkerItem[]): string {
   return items
     .map((item) => {
-      if (item.type === "cluster") {
-        return `c:${item.cluster.places
-          .map((place) => place.id)
-          .sort()
-          .join(",")}`;
-      }
-
-      return `p:${item.place.id}`;
+      const point = item.type === "place" ? item.place : item.cluster;
+      return `${getMarkerLayoutItemKey(item)}:${point.latitude}:${point.longitude}`;
     })
     .sort()
     .join("|");
