@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   pull_request:
     branches: [dev]
@@ -12,15 +15,20 @@ jobs:
   lint-and-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.3.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4.4.0
         with:
           node-version: "22"
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit dependencies including Android
+        run: npm audit --audit-level=high
 
       - name: Format (Prettier check)
         run: npm run format:check
@@ -31,5 +39,15 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Test
+        run: npm test
+
       - name: Build
         run: npm run build
+
+      - name: Sync Android
+        run: npx --no-install cap sync android
+
+      - name: Android debug build, tests and lint
+        working-directory: android
+        run: bash ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
