@@ -14,43 +14,32 @@ import { useAuthStore } from "@/store/auth-store";
 export function useLogout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const logout = useAuthStore((s) => s.logout);
-
-  const handleLogout = useCallback(async () => {
-    try {
-      const channel = useAuthStore.getState().authChannel ?? "web";
-      if (channel === "mobile") {
-        const rt = await resolveMobileRefreshToken();
-        if (rt) await mobileAuthApi.logout({ refreshToken: rt });
-      } else {
-        await webAuthApi.logout();
+  const endSession = useCallback(
+    async (all: boolean) => {
+      const { sessionId, authChannel, logout } = useAuthStore.getState();
+      try {
+        if (all) await authApi.logoutAll();
+        else if (authChannel === "mobile") {
+          const rt = await resolveMobileRefreshToken();
+          if (rt) await mobileAuthApi.logout({ refreshToken: rt });
+        } else {
+          await webAuthApi.logout();
+        }
+      } catch {
+        // 서버에 연결할 수 없어도 기기의 세션은 종료한다.
       }
-    } catch {
-      // ignore
-    } finally {
-      if ((useAuthStore.getState().authChannel ?? "web") === "mobile") {
-        await clearMobileAuthArtifacts();
-      }
+      if (useAuthStore.getState().sessionId !== sessionId) return;
       logout();
-      await clearAuthenticatedSessionData(queryClient);
-      navigate(APP_ROUTES.root, { replace: true });
-    }
-  }, [logout, navigate, queryClient]);
+      await Promise.allSettled([
+        clearAuthenticatedSessionData(queryClient),
+        authChannel === "mobile" && clearMobileAuthArtifacts(),
+      ]);
+      if (!useAuthStore.getState().isLoggedIn) navigate(APP_ROUTES.root, { replace: true });
+    },
+    [navigate, queryClient],
+  );
 
-  const handleLogoutAll = useCallback(async () => {
-    try {
-      await authApi.logoutAll();
-    } catch {
-      // ignore
-    } finally {
-      if ((useAuthStore.getState().authChannel ?? "web") === "mobile") {
-        await clearMobileAuthArtifacts();
-      }
-      logout();
-      await clearAuthenticatedSessionData(queryClient);
-      navigate(APP_ROUTES.root, { replace: true });
-    }
-  }, [logout, navigate, queryClient]);
-
+  const handleLogout = useCallback(() => endSession(false), [endSession]);
+  const handleLogoutAll = useCallback(() => endSession(true), [endSession]);
   return { handleLogout, handleLogoutAll };
 }

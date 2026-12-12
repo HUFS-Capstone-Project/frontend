@@ -14,8 +14,8 @@ export async function handleGoogleLogin(): Promise<boolean> {
     try {
       await startAndroidGoogleOAuthLogin();
       return true;
-    } catch (error) {
-      console.error("[udidura] Google OAuth start failed", error);
+    } catch {
+      console.error("[udidura] Google OAuth start failed");
       return false;
     }
   }

@@ -17,6 +17,7 @@ export type SignInOptions = {
 };
 
 export type AuthState = {
+  sessionId: number;
   accessToken: string | null;
   accessTokenExpiresAt: string | null;
 
@@ -47,6 +48,7 @@ export type AuthState = {
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
+      sessionId: 0,
       accessToken: null,
       accessTokenExpiresAt: null,
       refreshToken: null,
@@ -65,7 +67,8 @@ export const useAuthStore = create<AuthState>()(
       setHasCompletedOnboarding: (completed) => set({ hasCompletedOnboarding: completed }),
 
       signIn: (accessToken, { nickname, hasCompletedOnboarding }, options) =>
-        set({
+        set((state) => ({
+          sessionId: state.sessionId + 1,
           accessToken,
           isLoggedIn: true,
           nickname,
@@ -75,10 +78,11 @@ export const useAuthStore = create<AuthState>()(
           refreshToken: options?.channel === "mobile" ? (options.refreshToken ?? null) : null,
           refreshTokenExpiresAt:
             options?.channel === "mobile" ? (options.refreshTokenExpiresAt ?? null) : null,
-        }),
+        })),
 
       logout: () =>
-        set({
+        set((state) => ({
+          sessionId: state.sessionId + 1,
           accessToken: null,
           accessTokenExpiresAt: null,
           refreshToken: null,
@@ -87,7 +91,7 @@ export const useAuthStore = create<AuthState>()(
           isLoggedIn: false,
           nickname: null,
           hasCompletedOnboarding: false,
-        }),
+        })),
     }),
     {
       name: STORAGE_KEYS.auth,

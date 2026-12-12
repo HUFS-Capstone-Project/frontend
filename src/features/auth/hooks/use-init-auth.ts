@@ -15,36 +15,44 @@ export function useInitAuth(): void {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const { isLoggedIn, signIn, logout, authChannel: persistedChannel } = useAuthStore.getState();
+    const {
+      sessionId,
+      isLoggedIn,
+      signIn,
+      logout,
+      authChannel: persistedChannel,
+    } = useAuthStore.getState();
 
     if (!isLoggedIn) return;
 
     const authChannel = persistedChannel ?? "web";
 
     let cancelled = false;
+    const isCurrent = () => !cancelled && sessionId === useAuthStore.getState().sessionId;
 
     const restore = async () => {
       if (authChannel === "mobile") {
         const rt = await resolveMobileRefreshToken();
+        if (!isCurrent()) return;
         if (!rt) {
-          if (!cancelled) {
-            logout();
-            await clearAuthenticatedSessionData(queryClient);
-          }
+          logout();
+          await clearAuthenticatedSessionData(queryClient);
           return;
         }
         const trWrapper = await mobileAuthApi.refresh({ refreshToken: rt });
-        if (cancelled) return;
+        if (!isCurrent()) return;
         const tr = trWrapper.data;
         const fallbackRefreshTokenExpiresAt =
           await mobileRefreshTokenStorage.getRefreshTokenExpiresAt();
+        if (!isCurrent()) return;
         await applyMobileTokenResponse(tr, {
           fallbackRefreshToken: rt,
           fallbackRefreshTokenExpiresAt,
         });
 
+        if (!isCurrent()) return;
         const me = await usersApi.getMe();
-        if (cancelled) return;
+        if (!isCurrent()) return;
         queryClient.setQueryData(userQueryKeys.me(), me);
 
         signIn(
@@ -65,14 +73,14 @@ export function useInitAuth(): void {
       }
 
       await webAuthApi.ensureCsrfCookie();
-      if (cancelled) return;
+      if (!isCurrent()) return;
 
       const tokenRes = await webAuthApi.refresh();
-      if (cancelled) return;
+      if (!isCurrent()) return;
 
       useAuthStore.getState().setAccessToken(tokenRes.data.accessToken);
       const me = await usersApi.getMe();
-      if (cancelled) return;
+      if (!isCurrent()) return;
       queryClient.setQueryData(userQueryKeys.me(), me);
 
       signIn(
@@ -86,7 +94,7 @@ export function useInitAuth(): void {
     };
 
     restore().catch(() => {
-      if (!cancelled) {
+      if (isCurrent()) {
         logout();
         void clearAuthenticatedSessionData(queryClient);
       }

@@ -10,6 +10,7 @@ import {
   type SavedRoomDateCourseItemResponse,
 } from "@/features/course-planner/api/date-course-api";
 import { dateCourseQueryKeys } from "@/features/course-planner/query-keys";
+import { retryQueryOnce } from "@/shared/lib/query-client";
 
 const DEFAULT_LIMIT = 20;
 
@@ -50,7 +51,7 @@ export function useRoomDateCoursesQuery({
     initialPageParam: null,
     getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.nextCursor : undefined),
     staleTime: 1000 * 60,
-    retry: 1,
+    retry: retryQueryOnce,
     enabled: enabled && Boolean(roomId),
     ...(queryOptions ?? {}),
   });

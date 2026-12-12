@@ -37,92 +37,79 @@ export const api = axios.create({
   },
 });
 
-type RefreshQueueItem = {
-  resolve: (token: string) => void;
-  reject: (error: unknown) => void;
-};
+type SessionRequest = InternalAxiosRequestConfig & { _retried?: boolean; _sessionId?: number };
 
-let isRefreshing = false;
-let refreshQueue: RefreshQueueItem[] = [];
+api.interceptors.request.use((config: SessionRequest) => {
+  const { accessToken, sessionId } = useAuthStore.getState();
+  if (config._sessionId !== undefined && config._sessionId !== sessionId) {
+    throw new axios.CanceledError("Session changed");
+  }
+  config._sessionId = sessionId;
+  if (getRuntimeAuthChannel() === "mobile") {
+    config.withCredentials = false;
+    config.headers["X-Client-Platform"] = "android";
+  }
+  if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
+  return config;
+});
 
-function resolveRefreshQueue(token: string) {
-  refreshQueue.forEach(({ resolve }) => resolve(token));
-  refreshQueue = [];
-}
-
-function rejectRefreshQueue(error: unknown) {
-  refreshQueue.forEach(({ reject }) => reject(error));
-  refreshQueue = [];
-}
-
-api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    if (getRuntimeAuthChannel() === "mobile") {
-      config.withCredentials = false;
-      config.headers["X-Client-Platform"] = "android";
-    }
-
-    const { accessToken } = useAuthStore.getState();
-    if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error),
-);
-
-type RetryableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
+let refresh: { sessionId: number; promise: Promise<void> } | undefined;
 
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<ApiErrorResponse>) => {
-    const status = error.response?.status;
-    const originalConfig = error.config as RetryableConfig | undefined;
-
-    if (status !== 401 || !originalConfig || originalConfig._retried) {
-      return Promise.reject(normalizeAxiosError(error));
+    const config: SessionRequest | undefined = error.config;
+    const { sessionId, accessToken, authChannel } = useAuthStore.getState();
+    if (
+      error.response?.status !== 401 ||
+      !config ||
+      config._retried ||
+      config._sessionId !== sessionId
+    ) {
+      throw normalizeAxiosError(error);
     }
 
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        refreshQueue.push({
-          resolve: (token) => {
-            originalConfig.headers = originalConfig.headers ?? {};
-            (originalConfig.headers as Record<string, string>).Authorization = `Bearer ${token}`;
-            resolve(api(originalConfig));
-          },
-          reject,
+    config._retried = true;
+    // 이미 갱신된 토큰보다 늦게 도착한 401은 현재 토큰으로만 재시도한다.
+    if (!accessToken || config.headers.Authorization === `Bearer ${accessToken}`) {
+      if (refresh?.sessionId !== sessionId) {
+        const promise = refreshSession(sessionId, authChannel).finally(() => {
+          if (refresh?.sessionId === sessionId) refresh = undefined;
         });
-      });
-    }
-
-    isRefreshing = true;
-    originalConfig._retried = true;
-
-    try {
-      const channel = useAuthStore.getState().authChannel ?? "web";
-      const newToken =
-        channel === "mobile" ? await refreshMobileAccessToken() : await refreshWebAccessToken();
-
-      useAuthStore.getState().setAccessToken(newToken);
-      resolveRefreshQueue(newToken);
-
-      originalConfig.headers = originalConfig.headers ?? {};
-      (originalConfig.headers as Record<string, string>).Authorization = `Bearer ${newToken}`;
-      return api(originalConfig);
-    } catch {
-      if ((useAuthStore.getState().authChannel ?? "web") === "mobile") {
-        await clearMobileAuthArtifacts();
+        refresh = { sessionId, promise };
       }
-      useAuthStore.getState().logout();
-      await clearAuthenticatedSessionData(appQueryClient);
-      rejectRefreshQueue(new Error("refresh failed"));
-      return Promise.reject(normalizeAxiosError(error));
-    } finally {
-      isRefreshing = false;
+      try {
+        await refresh.promise;
+      } catch {
+        throw normalizeAxiosError(error);
+      }
     }
+    if (sessionId !== useAuthStore.getState().sessionId) throw normalizeAxiosError(error);
+    return api(config);
   },
 );
+
+async function refreshSession(sessionId: number, channel: "web" | "mobile") {
+  try {
+    if (channel === "mobile") {
+      await refreshMobileAccessToken(sessionId);
+    } else {
+      const token = await refreshWebAccessToken();
+      const state = useAuthStore.getState();
+      if (state.sessionId === sessionId) state.setAccessToken(token);
+    }
+  } catch (error) {
+    const state = useAuthStore.getState();
+    if (state.sessionId === sessionId) {
+      state.logout();
+      await Promise.allSettled([
+        clearAuthenticatedSessionData(appQueryClient),
+        channel === "mobile" && clearMobileAuthArtifacts(),
+      ]);
+    }
+    throw error;
+  }
+}
 
 async function refreshWebAccessToken(): Promise<string> {
   await ensureCsrfCookie();
@@ -130,7 +117,7 @@ async function refreshWebAccessToken(): Promise<string> {
   return res.data.data.accessToken;
 }
 
-async function refreshMobileAccessToken(): Promise<string> {
+async function refreshMobileAccessToken(sessionId: number): Promise<void> {
   const rt = await resolveMobileRefreshToken();
   if (!rt) {
     throw new Error("no mobile refresh token");
@@ -138,9 +125,9 @@ async function refreshMobileAccessToken(): Promise<string> {
   const wrapper = await mobileAuthApi.refresh({ refreshToken: rt });
   const tr = wrapper.data;
   const fallbackRefreshTokenExpiresAt = await mobileRefreshTokenStorage.getRefreshTokenExpiresAt();
+  if (useAuthStore.getState().sessionId !== sessionId) return;
   await applyMobileTokenResponse(tr, {
     fallbackRefreshToken: rt,
     fallbackRefreshTokenExpiresAt,
   });
-  return tr.accessToken;
 }

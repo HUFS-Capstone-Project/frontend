@@ -1,5 +1,7 @@
 import { useQueries, useQuery, type UseQueryOptions } from "@tanstack/react-query";
 
+import { retryQueryOnce } from "@/shared/lib/query-client";
+
 import { regionApi } from "../api/region-api";
 import { regionQueryKeys } from "../query-keys";
 import { REGION_ALL_CODE, type RegionOption } from "../types/region.types";
@@ -44,7 +46,7 @@ export function useSidosQuery(options?: UseSidosQueryOptions) {
     queryFn: regionApi.getSidos,
     staleTime: ONE_DAY_MS,
     gcTime: ONE_DAY_MS,
-    retry: 1,
+    retry: retryQueryOnce,
     enabled: options?.enabled ?? true,
     ...(options?.queryOptions ?? {}),
   });
@@ -68,7 +70,7 @@ export function useSigungusQuery({
     },
     staleTime: ONE_DAY_MS,
     gcTime: ONE_DAY_MS,
-    retry: 1,
+    retry: retryQueryOnce,
     enabled: enabled && Boolean(sidoCode) && sidoCode !== REGION_ALL_CODE,
     ...(queryOptions ?? {}),
   });
@@ -81,7 +83,7 @@ export function useSigungusQueries({ sidoCodes, enabled = true }: UseSigungusQue
       queryFn: () => regionApi.getSigungus(sidoCode),
       staleTime: ONE_DAY_MS,
       gcTime: ONE_DAY_MS,
-      retry: 1,
+      retry: retryQueryOnce,
       enabled: enabled && sidoCode !== REGION_ALL_CODE,
     })),
   });

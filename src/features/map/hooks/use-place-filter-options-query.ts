@@ -1,5 +1,6 @@
 import { queryOptions, useQuery, type UseQueryOptions } from "@tanstack/react-query";
 
+import { retryQueryOnce } from "@/shared/lib/query-client";
 import { useAuthStore } from "@/store/auth-store";
 
 import { placeTaxonomyApi } from "../api/place-taxonomy-api";
@@ -14,7 +15,7 @@ export function getPlaceFilterOptionsQueryOptions() {
     queryFn: placeTaxonomyApi.getPlaceFilterOptions,
     staleTime: ONE_DAY_MS,
     gcTime: ONE_DAY_MS,
-    retry: 1,
+    retry: retryQueryOnce,
   });
 }
 
@@ -23,7 +24,7 @@ type UsePlaceFilterOptionsQueryOptions = {
   queryOptions?: Omit<
     UseQueryOptions<
       PlaceFilterData,
-      Error,
+      unknown,
       PlaceFilterData,
       ReturnType<typeof mapQueryKeys.placeFilterOptions>
     >,

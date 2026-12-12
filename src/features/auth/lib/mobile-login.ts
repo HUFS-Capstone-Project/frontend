@@ -12,14 +12,22 @@ export async function completeMobileLoginAfterExchange(params: {
   code: string;
   codeVerifier: string;
 }): Promise<void> {
+  const { sessionId } = useAuthStore.getState();
+  function ensureCurrent() {
+    if (sessionId !== useAuthStore.getState().sessionId) throw new Error("Session changed");
+  }
   const common = await mobileAuthApi.exchange(params);
   const tr = common.data;
 
+  ensureCurrent();
   await clearAuthenticatedSessionData(appQueryClient);
+  ensureCurrent();
   await applyMobileTokenResponse(tr);
 
+  ensureCurrent();
   const me = await usersApi.getMe();
 
+  ensureCurrent();
   useAuthStore.getState().signIn(
     tr.accessToken,
     {

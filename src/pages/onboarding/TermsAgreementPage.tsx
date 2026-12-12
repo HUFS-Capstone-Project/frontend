@@ -218,7 +218,5 @@ function logOnboardingSubmitError(error: ApiError) {
   console.error("[udidura] onboarding request failed", {
     status: error.status ?? null,
     code: error.code ?? null,
-    fieldErrors: error.fieldErrors ?? null,
-    message: error.message,
   });
 }

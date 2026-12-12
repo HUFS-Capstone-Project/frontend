@@ -5,6 +5,7 @@ import {
   type DateCourseDetailResponse,
 } from "@/features/course-planner/api/date-course-api";
 import { dateCourseQueryKeys } from "@/features/course-planner/query-keys";
+import { retryQueryOnce } from "@/shared/lib/query-client";
 
 type UseDateCourseDetailQueryOptions = {
   roomId?: string | null;
@@ -34,7 +35,7 @@ export function useDateCourseDetailQuery({
     queryKey: dateCourseQueryKeys.detail(resolvedRoomId, resolvedDateCourseId),
     queryFn: () => dateCourseApi.getDateCourseDetail(resolvedRoomId, resolvedDateCourseId),
     staleTime: 1000 * 60,
-    retry: 1,
+    retry: retryQueryOnce,
     enabled: enabled && Boolean(roomId) && Boolean(dateCourseId),
     ...(queryOptions ?? {}),
   });
