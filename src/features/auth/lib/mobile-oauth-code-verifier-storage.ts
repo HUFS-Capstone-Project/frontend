@@ -1,26 +1,42 @@
 import { Preferences } from "@capacitor/preferences";
 
-const MOBILE_OAUTH_CODE_VERIFIER_KEY = "udidura-mobile-oauth-code-verifier";
+import { authStorage } from "./auth-storage";
+
+const LEGACY_VERIFIER = "udidura-mobile-oauth-code-verifier";
+const MAX_AGE = 10 * 60_000;
 
 export const mobileOAuthCodeVerifierStorage = {
-  async getCodeVerifier(): Promise<string | null> {
-    const { value } = await Preferences.get({ key: MOBILE_OAUTH_CODE_VERIFIER_KEY });
-    return value && value.length > 0 ? value : null;
+  removeLegacyVerifier() {
+    return Preferences.remove({ key: LEGACY_VERIFIER });
   },
 
-  async setCodeVerifier(codeVerifier: string | null): Promise<void> {
-    if (!codeVerifier) {
-      await this.removeCodeVerifier();
-      return;
+  async takeCodeVerifier(): Promise<string | null> {
+    const { value } = await authStorage.get({ key: "verifier" });
+    if (!value) return null;
+    await this.removeCodeVerifier();
+    const record: unknown = JSON.parse(value);
+    if (
+      !record ||
+      typeof record !== "object" ||
+      !("created" in record) ||
+      typeof record.created !== "number" ||
+      !("verifier" in record) ||
+      typeof record.verifier !== "string"
+    ) {
+      return null;
     }
+    const age = Date.now() - record.created;
+    return age >= 0 && age < MAX_AGE ? record.verifier : null;
+  },
 
-    await Preferences.set({
-      key: MOBILE_OAUTH_CODE_VERIFIER_KEY,
-      value: codeVerifier,
+  async setCodeVerifier(verifier: string) {
+    await authStorage.set({
+      key: "verifier",
+      value: JSON.stringify({ verifier, created: Date.now() }),
     });
   },
 
-  async removeCodeVerifier(): Promise<void> {
-    await Preferences.remove({ key: MOBILE_OAUTH_CODE_VERIFIER_KEY });
+  async removeCodeVerifier() {
+    await authStorage.set({ key: "verifier", value: null });
   },
 };

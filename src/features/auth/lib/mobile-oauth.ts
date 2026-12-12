@@ -23,12 +23,14 @@ type RegisterMobileOAuthCallbackOptions = {
 
 let callbackListenerRegistered = false;
 let callbackInFlight = false;
+let cancelTimer: ReturnType<typeof setTimeout> | undefined;
 
 export async function startAndroidGoogleOAuthLogin(): Promise<void> {
   if (!isAndroidCapacitorApp()) {
     throw new Error("Android Capacitor runtime is required for mobile OAuth login");
   }
 
+  clearTimeout(cancelTimer);
   const codeVerifier = generateCodeVerifier();
   const codeChallenge = await generateCodeChallenge(codeVerifier);
   const loginUrl = buildAndroidGoogleOAuthUrl(codeChallenge);
@@ -51,62 +53,74 @@ export function registerMobileOAuthCallbackHandler(
   }
 
   callbackListenerRegistered = true;
+  void mobileOAuthCodeVerifierStorage.removeLegacyVerifier().catch(() => {
+    console.warn("[udidura] Legacy PKCE cleanup failed");
+  });
 
-  void App.addListener("appUrlOpen", async (event) => {
+  // Android에서 탭 닫힘과 딥링크 이벤트가 연이어 도착할 수 있다.
+  void Browser.addListener("browserFinished", () => {
+    if (callbackInFlight) return;
+    clearTimeout(cancelTimer);
+    cancelTimer = setTimeout(() => {
+      void mobileOAuthCodeVerifierStorage.removeCodeVerifier().catch(() => {
+        console.warn("[udidura] PKCE cleanup failed");
+      });
+    }, 1500);
+  });
+
+  const handleCallback = async (event: { url: string }) => {
     let callbackUrl: URL;
 
     try {
       callbackUrl = new URL(event.url);
-    } catch (error) {
-      console.error("[udidura] Invalid mobile OAuth callback URL", error);
+    } catch {
       return;
     }
 
-    if (!isMobileOAuthCallback(callbackUrl)) {
+    if (
+      !isMobileOAuthCallback(callbackUrl) ||
+      callbackInFlight ||
+      useAuthStore.getState().isLoggedIn
+    ) {
       return;
     }
 
-    await closeBrowserQuietly();
-
-    if (callbackInFlight) {
-      return;
-    }
+    clearTimeout(cancelTimer);
     callbackInFlight = true;
-
+    const { sessionId } = useAuthStore.getState();
     try {
-      const oauthError = callbackUrl.searchParams.get("error");
-      if (oauthError) {
-        throw new Error(`OAuth callback error: ${oauthError}`);
-      }
-
+      const codeVerifier = await mobileOAuthCodeVerifierStorage.takeCodeVerifier();
+      if (!codeVerifier) return;
+      await closeBrowserQuietly();
+      if (sessionId !== useAuthStore.getState().sessionId) return;
       const code = callbackUrl.searchParams.get("code");
-      if (!code) {
-        throw new Error("OAuth callback code is missing");
-      }
-
-      const codeVerifier = await mobileOAuthCodeVerifierStorage.getCodeVerifier();
-      if (!codeVerifier) {
-        throw new Error("PKCE code verifier is missing");
-      }
+      if (!code || callbackUrl.searchParams.has("error")) throw new Error("OAuth failed");
 
       await completeMobileLoginAfterExchange({ code, codeVerifier });
-      await mobileOAuthCodeVerifierStorage.removeCodeVerifier();
 
       const destination = useAuthStore.getState().hasCompletedOnboarding
         ? APP_ROUTES.room
         : APP_ROUTES.onboardingNickname;
       await options.navigate(destination);
-    } catch (error) {
-      console.error("[udidura] Mobile Google login failed", error);
-      await clearMobileAuthArtifacts();
-      setMobileOAuthUserError();
+    } catch {
+      if (sessionId !== useAuthStore.getState().sessionId) return;
       useAuthStore.getState().logout();
-      await clearAuthenticatedSessionData(appQueryClient);
+      await Promise.allSettled([
+        clearMobileAuthArtifacts(),
+        clearAuthenticatedSessionData(appQueryClient),
+      ]);
+      setMobileOAuthUserError();
       await options.navigate(APP_ROUTES.login);
     } finally {
       callbackInFlight = false;
     }
-  });
+  };
+
+  void App.addListener("appUrlOpen", handleCallback);
+  // 외부 브라우저 사용 중 OS가 앱 프로세스를 종료한 경우에도 콜백을 복원한다.
+  void App.getLaunchUrl()
+    .then((launch) => launch && handleCallback(launch))
+    .catch(() => console.warn("[udidura] Unable to read login callback"));
 }
 
 function buildAndroidGoogleOAuthUrl(codeChallenge: string): string {
@@ -144,7 +158,8 @@ function normalizeAbsoluteUrl(raw: string | undefined): string | null {
   if (trimmed.length === 0) return null;
 
   try {
-    return new URL(trimmed).toString();
+    const url = new URL(trimmed);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
   } catch {
     return null;
   }

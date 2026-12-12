@@ -4,12 +4,10 @@ interface ImportMetaEnv {
   /** 모바일: API base — `getRuntimeAuthChannel()==='mobile'`일 때 `getApiBaseURL()` 우선 */
   readonly VITE_MOBILE_API_BASE_URL?: string;
 
-  readonly VITE_APP_ENV: "development" | "production" | "test";
-
   /** 웹: Google OAuth 시작 URL */
   readonly VITE_WEB_GOOGLE_LOGIN_URL?: string;
 
-  /** 모바일: Google OAuth 시작 URL — 없으면 `VITE_WEB_GOOGLE_LOGIN_URL`로 폴백 */
+  /** 모바일 Google OAuth 시작 URL. 생략 시 모바일 API 주소에서 계산한다. */
   readonly VITE_MOBILE_GOOGLE_LOGIN_URL?: string;
 
   /** 모바일 플로우 로컬 테스트 등 — `getRuntimeAuthChannel()`와 함께 사용 */
